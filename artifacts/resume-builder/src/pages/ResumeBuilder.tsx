@@ -161,40 +161,72 @@ export default function ResumeBuilder() {
 
       document.body.removeChild(clone);
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.98);
-
-      // A4 dimensions in mm
+      // A4 dimensions
       const PAGE_W_MM = 210;
       const PAGE_H_MM = 297;
+      const PX_TO_MM = PAGE_W_MM / 794; // mm per logical pixel
 
-      // The canvas is at 2x scale, so actual content is canvas.width/2 × canvas.height/2 px
-      // 794px = 210mm, so 1px = 210/794 mm
-      const PX_TO_MM = PAGE_W_MM / 794;
+      // Canvas is 2x scale. One A4 page = 1123 logical px = 2246 canvas px.
+      const pageHeightPx = Math.round(1123 * 2);
 
-      // Total content height in mm (canvas is 2x, so divide by 2 first)
-      const contentHeightMm = (canvas.height / 2) * PX_TO_MM;
+      // Find a safe row to cut at — scan upward from targetY to find a
+      // light/empty row so we never slice through a line of text.
+      const findBreak = (targetY: number): number => {
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return targetY;
+        // Sample the right 60% of the canvas (avoids sidebar backgrounds)
+        const startX = Math.floor(canvas.width * 0.4);
+        const sampleW = canvas.width - startX;
+        const scanRange = Math.min(300, targetY); // px to scan upward
+        for (let y = targetY; y > targetY - scanRange; y--) {
+          const { data } = ctx.getImageData(startX, y, sampleW, 1);
+          let isLight = true;
+          for (let i = 0; i < data.length; i += 4) {
+            if ((data[i] + data[i + 1] + data[i + 2]) / 3 < 215) {
+              isLight = false;
+              break;
+            }
+          }
+          if (isLight) return y;
+        }
+        return targetY; // fallback: exact boundary
+      };
+
+      // Build page slices with smart break points
+      const breakPoints: number[] = [0];
+      let cursor = 0;
+      while (cursor + pageHeightPx < canvas.height) {
+        const rawBreak = cursor + pageHeightPx;
+        const safeBreak = findBreak(rawBreak);
+        breakPoints.push(safeBreak);
+        cursor = safeBreak;
+      }
+      breakPoints.push(canvas.height);
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
-      let yOffsetMm = 0;
-      let pageIndex = 0;
+      for (let i = 0; i < breakPoints.length - 1; i++) {
+        if (i > 0) pdf.addPage("a4", "portrait");
 
-      while (yOffsetMm < contentHeightMm) {
-        if (pageIndex > 0) pdf.addPage("a4", "portrait");
+        const sliceTopPx = breakPoints[i];
+        const sliceHeightPx = breakPoints[i + 1] - sliceTopPx;
 
-        // Place the full image shifted upward so the correct slice is visible on this page.
-        // jsPDF clips to the page boundary automatically.
-        pdf.addImage(
-          imgData,
-          "JPEG",
-          0,               // x: start at left edge, no margin
-          -yOffsetMm,      // y: shift image up by how many mm we've already rendered
-          PAGE_W_MM,       // width: fill the full A4 width
-          contentHeightMm  // height: full content height (clipped by page boundary)
-        );
+        // Extract this page's slice into a fresh canvas
+        const sliceCanvas = document.createElement("canvas");
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = sliceHeightPx;
+        const sliceCtx = sliceCanvas.getContext("2d")!;
+        sliceCtx.fillStyle = "#ffffff";
+        sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+        sliceCtx.drawImage(canvas, 0, -sliceTopPx);
 
-        yOffsetMm += PAGE_H_MM;
-        pageIndex++;
+        const sliceData = sliceCanvas.toDataURL("image/jpeg", 0.98);
+
+        // Logical height of this slice in mm (canvas is 2x so divide by 2)
+        const sliceHeightMm = (sliceHeightPx / 2) * PX_TO_MM;
+
+        // Place the slice starting at the top-left corner of the PDF page
+        pdf.addImage(sliceData, "JPEG", 0, 0, PAGE_W_MM, sliceHeightMm);
       }
 
       pdf.save(`${name}-Resume.pdf`);
