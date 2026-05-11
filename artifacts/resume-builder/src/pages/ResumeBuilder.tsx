@@ -7,6 +7,8 @@ import Step3Education from "@/components/steps/Step3Education";
 import Step4Skills from "@/components/steps/Step4Skills";
 import Step5Extras from "@/components/steps/Step5Extras";
 import type { PersonalInfo, TemplateType } from "@/types";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 
 const STEPS = [
   { id: 1, name: "Personal" },
@@ -16,26 +18,6 @@ const STEPS = [
   { id: 5, name: "Extras & Template" },
 ];
 
-declare const html2pdf: {
-  (): {
-    from(el: HTMLElement): {
-      set(opts: object): {
-        save(): Promise<void>;
-      };
-    };
-  };
-};
-
-declare const html2canvas: (el: HTMLElement, opts?: object) => Promise<HTMLCanvasElement>;
-
-interface JsPDFInstance {
-  internal: { pageSize: { getWidth(): number; getHeight(): number } };
-  addImage(img: string, type: string, x: number, y: number, w: number, h: number): void;
-  addPage(format?: string, orientation?: string): void;
-  save(filename: string): void;
-}
-
-declare const jspdf: { jsPDF: new (opts: object) => JsPDFInstance };
 
 export default function ResumeBuilder() {
   const store = useResumeStore();
@@ -171,7 +153,7 @@ export default function ResumeBuilder() {
       // Total content height in mm (canvas is 2x, so divide by 2 first)
       const contentHeightMm = (canvas.height / 2) * PX_TO_MM;
 
-      const pdf = new jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
       let yOffsetMm = 0;
       let pageIndex = 0;
@@ -197,6 +179,7 @@ export default function ResumeBuilder() {
       pdf.save(`${name}-Resume.pdf`);
       showToast("📄 Resume downloaded!");
     } catch (err) {
+      console.error("PDF generation error:", err);
       showToast("Failed to generate PDF. Please try again.");
     } finally {
       setPdfLoading(false);
