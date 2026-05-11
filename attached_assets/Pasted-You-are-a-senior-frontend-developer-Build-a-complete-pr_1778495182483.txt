@@ -1,0 +1,113 @@
+You are a senior frontend developer. Build a complete, professional Resume Builder web app in a single index.html file. Use Tailwind CSS via CDN, html2pdf.js via CDN (https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js), and vanilla JavaScript only.
+
+== APP LAYOUT ==
+Two-column layout on desktop (min 1024px):
+- LEFT (45%): Multi-step form wizard
+- RIGHT (55%): Live resume preview (updates as user types)
+On mobile: single column, form on top, preview hidden (tap "Preview" button to see it)
+
+== MULTI-STEP FORM WIZARD ==
+5 steps with a progress bar at the top showing step name and filled dots:
+
+STEP 1 — Personal Info
+Fields: Full Name*, Professional Title*, Email*, Phone*, Location (City, Country)*, LinkedIn URL, Personal Website/Portfolio, Professional Summary (textarea, 3 rows)
+*required fields
+
+STEP 2 — Work Experience
+- "Add Experience" button to add a new experience block
+- Each block: Company Name*, Job Title*, Start Date* (month/year), End Date* (or "Present" checkbox), Location, Description (textarea — user types bullet points one per line)
+- Up to 5 experience blocks
+- Each block collapsible after saved — show "Company · Title · Years" summary when collapsed
+- Drag handle icon (⠿) to reorder (visual only — actual drag optional)
+- Delete button (🗑) per block with confirmation
+
+STEP 3 — Education
+- "Add Education" button
+- Each block: Institution Name*, Degree/Certificate*, Field of Study, Start Year, End Year (or "Present"), GPA (optional)
+- Up to 4 education entries
+
+STEP 4 — Skills & Languages
+Three sections side by side (or stacked on mobile):
+- Technical Skills: tag input (type skill + press Enter or comma to add a tag, X to remove)
+- Soft Skills: same tag input
+- Languages: tag input with optional proficiency selector (Basic / Conversational / Fluent / Native)
+
+STEP 5 — Extras & Template
+- Certifications: dynamic list (name + issuer + year)
+- Projects: dynamic list (project name + short description + URL optional)
+- Template Selector: 3 visual thumbnail buttons — "Classic", "Modern", "Minimal" — clicking updates the live preview instantly
+- Primary color picker for Modern/Minimal templates (a row of 8 color swatches: purple, blue, teal, green, red, orange, pink, dark)
+
+== NAVIGATION ==
+- Previous / Next buttons at bottom of each step
+- Step dots at top are clickable (but only for visited steps)
+- Validate required fields on Next — highlight missing fields in red with shake animation
+- "Save Draft" button in header — saves all data to localStorage
+- Auto-save every 30 seconds while form has data
+- On page load: check localStorage — if draft exists, show "Resume draft found. Continue editing? [Yes] [Start Fresh]"
+
+== LIVE RESUME PREVIEW ==
+The right panel shows the resume rendered in real HTML/CSS — exactly as it will look as a PDF.
+Preview updates on every keystroke (debounced 300ms for performance).
+Three templates:
+
+TEMPLATE 1 — CLASSIC
+- All black and white
+- Name centered at top in large serif font
+- Contact info row below name (icons + text)
+- Horizontal divider lines between sections
+- Section headers: all caps, small font, letter-spaced
+- Bullet points for experience descriptions
+- Two columns for Skills section
+- Font: Georgia or Times New Roman
+
+TEMPLATE 2 — MODERN
+- Left sidebar (30%): colored background (user's chosen color), contains name, title, contact, skills, languages
+- Main area (70%): white background, experience and education
+- Name: large, white, bold in sidebar
+- Section headers: colored underline accent
+- Small colored dots as bullet points
+- Font: Arial or Helvetica
+
+TEMPLATE 3 — MINIMAL
+- Ultra clean, lots of whitespace
+- Name: large, left-aligned, light font weight
+- Thin colored left border accent on section headers
+- Skills shown as simple comma-separated text
+- No icons, maximum readability
+- Font: 'Helvetica Neue' or system-ui
+
+All templates: A4 page proportions (794px × 1123px at 96dpi) in the preview.
+Show a subtle page-shadow around the preview to make it look like a printed page.
+
+== PDF EXPORT ==
+"Download PDF" button — prominent, in the header and at the bottom of step 5.
+Use html2pdf.js to convert the #resume-preview element:
+- format: 'a4'
+- orientation: 'portrait'
+- margin: [10, 10, 10, 10] (mm)
+- filename: '[Name]-Resume.pdf' (use the user's actual name)
+- html2canvas scale: 2 (for crisp text)
+- jsPDF unit: 'mm'
+Show a loading spinner with "Generating PDF..." text while export runs.
+After export: show success toast "📄 Resume downloaded!"
+
+== SAMPLE DATA ==
+Pre-fill the form with this sample data so users see a working example immediately:
+Name: [YOUR NAME], Title: [YOUR TITLE], Email: [YOUR EMAIL], Location: [YOUR CITY], LinkedIn: [YOUR LINKEDIN]
+One experience entry: your most recent role
+One education entry: your degree
+Skills: your real skills from your work
+
+== DESIGN ==
+- Background: #0F0A1E (very dark purple)
+- Surface: #160D2B
+- Primary: #8B5CF6 (violet)
+- Font: Load 'Plus Jakarta Sans' from Google Fonts (for the app UI only, not the resume templates)
+- Step progress bar: filled violet for completed, gray for upcoming
+- Form inputs: dark background, violet focus ring
+- All transitions: smooth 0.2s ease
+- Mobile preview button: fixed bottom center, violet gradient
+
+== OUTPUT ==
+Return only the complete index.html file. No explanation.
