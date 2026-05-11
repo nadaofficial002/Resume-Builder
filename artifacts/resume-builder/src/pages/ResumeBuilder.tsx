@@ -26,6 +26,17 @@ declare const html2pdf: {
   };
 };
 
+declare const html2canvas: (el: HTMLElement, opts?: object) => Promise<HTMLCanvasElement>;
+
+interface JsPDFInstance {
+  internal: { pageSize: { getWidth(): number; getHeight(): number } };
+  addImage(img: string, type: string, x: number, y: number, w: number, h: number): void;
+  addPage(format?: string, orientation?: string): void;
+  save(filename: string): void;
+}
+
+declare const jspdf: { jsPDF: new (opts: object) => JsPDFInstance };
+
 export default function ResumeBuilder() {
   const store = useResumeStore();
   const [currentStep, setCurrentStep] = useState(1);
@@ -136,16 +147,54 @@ export default function ResumeBuilder() {
     setPdfLoading(true);
     try {
       const name = store.data.personal.fullName || "Resume";
-      await html2pdf()
-        .from(el)
-        .set({
-          margin: 0,
-          filename: `${name}-Resume.pdf`,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, width: 794, windowWidth: 794 },
-          jsPDF: { unit: "px", format: [794, 1123], orientation: "portrait" },
-        })
-        .save();
+
+      // Capture the full element at 2x scale for crisp text
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        width: 794,
+        windowWidth: 794,
+        logging: false,
+        backgroundColor: "#ffffff",
+      });
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.98);
+
+      // A4 dimensions in mm
+      const PAGE_W_MM = 210;
+      const PAGE_H_MM = 297;
+
+      // The canvas is at 2x scale, so actual content is canvas.width/2 × canvas.height/2 px
+      // 794px = 210mm, so 1px = 210/794 mm
+      const PX_TO_MM = PAGE_W_MM / 794;
+
+      // Total content height in mm (canvas is 2x, so divide by 2 first)
+      const contentHeightMm = (canvas.height / 2) * PX_TO_MM;
+
+      const pdf = new jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+      let yOffsetMm = 0;
+      let pageIndex = 0;
+
+      while (yOffsetMm < contentHeightMm) {
+        if (pageIndex > 0) pdf.addPage("a4", "portrait");
+
+        // Place the full image shifted upward so the correct slice is visible on this page.
+        // jsPDF clips to the page boundary automatically.
+        pdf.addImage(
+          imgData,
+          "JPEG",
+          0,               // x: start at left edge, no margin
+          -yOffsetMm,      // y: shift image up by how many mm we've already rendered
+          PAGE_W_MM,       // width: fill the full A4 width
+          contentHeightMm  // height: full content height (clipped by page boundary)
+        );
+
+        yOffsetMm += PAGE_H_MM;
+        pageIndex++;
+      }
+
+      pdf.save(`${name}-Resume.pdf`);
       showToast("📄 Resume downloaded!");
     } catch (err) {
       showToast("Failed to generate PDF. Please try again.");
