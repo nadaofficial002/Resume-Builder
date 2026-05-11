@@ -139,11 +139,11 @@ export default function ResumeBuilder() {
       await html2pdf()
         .from(el)
         .set({
-          margin: [10, 10, 10, 10],
+          margin: 0,
           filename: `${name}-Resume.pdf`,
           image: { type: "jpeg", quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          html2canvas: { scale: 2, useCORS: true, width: 794, windowWidth: 794 },
+          jsPDF: { unit: "px", format: [794, 1123], orientation: "portrait" },
         })
         .save();
       showToast("📄 Resume downloaded!");
