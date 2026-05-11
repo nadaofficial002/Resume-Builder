@@ -130,15 +130,36 @@ export default function ResumeBuilder() {
     try {
       const name = store.data.personal.fullName || "Resume";
 
-      // Capture the full element at 2x scale for crisp text
-      const canvas = await html2canvas(el, {
+      // Clone the element and place it off-screen, free of any CSS transforms
+      // or overflow:hidden containers that would cause html2canvas to capture blank.
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.style.cssText = [
+        "position: fixed",
+        "top: 0",
+        "left: -9999px",
+        "width: 794px",
+        "min-height: 1123px",
+        "transform: none",
+        "z-index: -9999",
+        "background: #ffffff",
+        "overflow: visible",
+      ].join(";");
+      document.body.appendChild(clone);
+
+      // Small delay so the browser paints the clone before capture
+      await new Promise((r) => setTimeout(r, 100));
+
+      const canvas = await html2canvas(clone, {
         scale: 2,
         useCORS: true,
+        allowTaint: true,
         width: 794,
         windowWidth: 794,
         logging: false,
         backgroundColor: "#ffffff",
       });
+
+      document.body.removeChild(clone);
 
       const imgData = canvas.toDataURL("image/jpeg", 0.98);
 
